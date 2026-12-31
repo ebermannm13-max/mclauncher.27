@@ -32,3 +32,17 @@ Implement a version manifest browser and download manager inside MCL. Download m
 ## JIT and signing
 
 Amethyst upstream states that JIT is used for usable performance and requires an appropriate iOS JIT-enabling/signing workflow. Test on a real device with the final signature and entitlements. An unsigned CI IPA is not directly installable and should not be described as ready to play.
+
+
+## Version and content selection UI
+
+The SwiftUI shell now exposes a Minecraft version picker and loader choices for Vanilla, Fabric, Forge, NeoForge and Quilt. It also exposes a Content Library navigation page with Mods, Modpacks, Shaders, Resource Packs, Datapacks and Worlds categories. The selected Minecraft version and loader are persisted with AppStorage.
+
+This is deliberately UI scaffolding, not an installer implementation. The current version choices are a static starter list, and the displayed loader build label is a placeholder. Before enabling installation, replace the static list with live Mojang version metadata and loader-specific metadata. Fabric provides a metadata API for loader/version discovery and installer profiles; Modrinth's Minecraft metadata service also documents support for Fabric, Forge, Quilt and NeoForge. Resolve exact compatibility before showing installable choices.
+
+Planned content pipeline:
+- Mods: filter by exact Minecraft version and loader, download the correct artifact, verify hashes, and provide enable/disable/remove actions.
+- Modpacks: import and validate Modrinth .mrpack manifests, resolve dependencies, required files and overrides, and keep each pack isolated in its own instance directory.
+- Shaders: install shader packs into the correct instance shaderpacks directory. Iris is a loader mod (typically used with Fabric) and must be installed with compatible dependencies; shader packs are separate content.
+- Resource packs, datapacks and worlds: install into the correct per-instance directories and preserve user data.
+- Never assume that a desktop Java mod or shader works on iOS; validate native library, renderer, loader and Minecraft compatibility on the actual Amethyst/iOS runtime.
