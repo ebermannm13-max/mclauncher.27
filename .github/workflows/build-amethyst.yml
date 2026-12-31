@@ -27,6 +27,23 @@ jobs:
           path: Amethyst-iOS
           submodules: recursive
 
+      - name: Apply MCL app identity and icon
+        working-directory: Amethyst-iOS
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 3 "https://raw.githubusercontent.com/ebermannm13-max/mclauncher.27/main/MCL-icon-1024.png" -o /tmp/MCL-icon-1024.png
+          # Replace every primary/alternate app icon used by the upstream asset catalog.
+          cp /tmp/MCL-icon-1024.png Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png
+          cp /tmp/MCL-icon-1024.png Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024-Transparent.png
+          cp /tmp/MCL-icon-1024.png Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024-Monochrome-White.png
+          cp /tmp/MCL-icon-1024.png Natives/Assets.xcassets/AppIcon-Dark.appiconset/AppIcon-Dark_1024x1024.png
+          cp /tmp/MCL-icon-1024.png Natives/Assets.xcassets/AppIcon-Development.appiconset/AppIcon-Development_1024x1024.png
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MCL" Natives/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName MCL" Natives/Info.plist
+          plutil -lint Natives/Info.plist
+          echo "MCL app name and supplied icon applied; Amethyst engine/resources remain intact."
+
       - name: Verify Xcode and iOS SDK
         run: |
           set -euxo pipefail
