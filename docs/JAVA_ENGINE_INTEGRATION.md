@@ -1,48 +1,48 @@
-# MCL Java engine, runtime, controls and installer integration
+# MCL Amethyst engine integration
 
-## Upstream engine and controls
+## Current state (honest status)
 
-Candidate engine: [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS), the maintained successor to the archived PojavLauncher iOS project.
+The Amethyst iOS repository is pinned as a Git submodule at `Amethyst-iOS/`:
 
-Upstream features documented in its README include broad Minecraft Java version support, customizable touch controls, keyboard/mouse and controller input, and Microsoft account support. It also documents JIT as necessary for usable performance on iOS. Check upstream docs/issues before pinning a revision.
+- Repository: https://github.com/AngelAuraMC/Amethyst-iOS
+- Pinned commit: `f98c4133c72d39e06ceac42b57cc4477c52105fc`
+- Submodules declared by upstream: DBNumberedSlider, fishhook, AFNetworking and MobileGlues.
 
-## Packaging a self-contained app
+This makes the engine source available in an MCL checkout. It does **not** make the current SwiftUI shell playable. No Amethyst Objective-C/native code is currently linked into the MCL target, and the current IPA workflow does not build the Amethyst Makefile.
 
-The user should not have to install a separate Java runtime app. MCL's signed IPA should embed the compatible runtime payload, architecture-specific native libraries, renderer dependencies, and engine resources. This is a substantial native build/integration task; adding a submodule URL alone does not produce a working app.
+## Why the current IPA is not playable
 
-Keep the IPA and game installation distinct:
-- IPA: MCL UI, Amethyst engine, Java runtime(s), native libraries, controls, launcher code.
-- First-run in-app install: selected Minecraft version manifest, client jar, libraries, assets and logging configuration.
-- Do not put Mojang's copyrighted client jar/assets into the GitHub repository or distribute them as a generic CI artifact. Download them in-app using the official version metadata and the user's own eligible game access where required.
+- `MCL/App.swift` is a SwiftUI-only shell.
+- Its Play state is informational; there is no engine launch call.
+- Version choices are local UI state, not an installed-game manifest.
+- Account UI does not create an Amethyst session or perform Microsoft OAuth.
+- Control settings are not forwarded to the engine's touch overlay.
+- The current GitHub Actions workflow compiles only `MCL.xcodeproj`.
 
-## Touch input
+Do not label an IPA from that workflow as a working Minecraft launcher.
 
-The current MCL controls tab saves user preferences (preset, scale, opacity, handedness, CPS and coordinates). It is only a settings UI preview. The engine adapter must translate these settings to Amethyst's real overlay/layout model and ensure buttons/joystick are active while the game renderer is foregrounded.
+## Required native build
 
-## Account/session bridge
+The upstream project uses its Makefile to build native libraries, Java launcher components, Java runtimes, app payload and IPA. Its current development workflow checks out submodules recursively and runs `gmake ... dsym package PLATFORM=2`. The upstream workflow uses a self-hosted runner labelled `J316sAP`; that runner is controlled by upstream maintainers and is not automatically available to this repository. A normal GitHub-hosted Xcode runner cannot be assumed to have the same toolchain, SDK setup or dependencies.
 
-Offline UUID uses Java's MD5 name UUID convention for UTF-8 bytes of `OfflinePlayer:<username>`. The selected offline profile must be passed to the engine's offline session implementation; merely showing a UUID in SwiftUI does not launch offline mode.
+First reproduce a successful upstream build on a Mac with the required Xcode/SDK, GNU make, CMake, Java boot JDK and dependencies. Keep the upstream build isolated until it is reproducible. Do not change the existing MCL IPA workflow to claim an engine build before that succeeds.
 
-Microsoft authentication must use the engine's supported OAuth flow and secure token storage (Keychain). Never ask users to type Microsoft passwords into MCL or save bearer/refresh tokens in UserDefaults.
+## Integration strategy
 
-## Installer / one-tap launch
+Prefer adapting Amethyst's existing iOS app target and lifecycle rather than trying to embed a second UIApplication/scene inside the current SwiftUI app.
 
-Implement a version manifest browser and download manager inside MCL. Download metadata and game files with integrity/hash validation, resume support, storage checks, progress, cancellation, and clear license/auth errors. Resolve each version's Java requirement to a bundled compatible runtime. The Play button should only enable after the selected version is fully installed and the engine reports launch-ready.
+1. Establish a clean upstream build at the pinned revision with all nested submodules.
+2. Create the MCL-branded application from the upstream app target: update app display name, icon/assets, bundle identifier, colors and launcher screens while preserving the engine bootstrap and native resources.
+3. Preserve the requested iOS 27 deployment target, but verify the upstream project, native dependencies and Java runtime against the iOS 27 SDK. Do not lower the target silently.
+4. Wire MCL's account and version screens to the engine's existing account/session and installation APIs. Avoid inventing an adapter until the upstream interfaces have been inspected at the pinned revision.
+5. Map the control editor to the upstream touch-control configuration and verify real touch input in a running world.
+6. Package only launcher/runtime components in the IPA. Download Minecraft version manifests, client JARs, libraries and assets in-app from official endpoints, with integrity checks and appropriate user licensing.
+7. Test a clean install, offline single-player, Microsoft sign-in, a supported server session, app relaunch and JIT on physical hardware.
 
-## JIT and signing
+## Signing and JIT
 
-Amethyst upstream states that JIT is used for usable performance and requires an appropriate iOS JIT-enabling/signing workflow. Test on a real device with the final signature and entitlements. An unsigned CI IPA is not directly installable and should not be described as ready to play.
+Amethyst documents JIT as necessary for usable performance. Its README lists StikDebug as a supported JIT route, with an external device and an initial Wi-Fi pairing requirement. The exact signing/entitlement requirements depend on the install method and device/iOS version. A merely unsigned IPA is not install-ready. Follow the upstream JIT guide and verify the resulting signature and entitlements on the actual device.
 
+## Licensing
 
-## Version and content selection UI
-
-The SwiftUI shell now exposes a Minecraft version picker and loader choices for Vanilla, Fabric, Forge, NeoForge and Quilt. It also exposes a Content Library navigation page with Mods, Modpacks, Shaders, Resource Packs, Datapacks and Worlds categories. The selected Minecraft version and loader are persisted with AppStorage.
-
-This is deliberately UI scaffolding, not an installer implementation. The current version choices are a static starter list, and the displayed loader build label is a placeholder. Before enabling installation, replace the static list with live Mojang version metadata and loader-specific metadata. Fabric provides a metadata API for loader/version discovery and installer profiles; Modrinth's Minecraft metadata service also documents support for Fabric, Forge, Quilt and NeoForge. Resolve exact compatibility before showing installable choices.
-
-Planned content pipeline:
-- Mods: filter by exact Minecraft version and loader, download the correct artifact, verify hashes, and provide enable/disable/remove actions.
-- Modpacks: import and validate Modrinth .mrpack manifests, resolve dependencies, required files and overrides, and keep each pack isolated in its own instance directory.
-- Shaders: install shader packs into the correct instance shaderpacks directory. Iris is a loader mod (typically used with Fabric) and must be installed with compatible dependencies; shader packs are separate content.
-- Resource packs, datapacks and worlds: install into the correct per-instance directories and preserve user data.
-- Never assume that a desktop Java mod or shader works on iOS; validate native library, renderer, loader and Minecraft compatibility on the actual Amethyst/iOS runtime.
+The upstream Amethyst repository is GPL-3.0. It also lists third-party dependencies with separate licenses; its README flags LWJGLX as having an unclear license. Preserve upstream notices, review each dependency and satisfy GPL/source-distribution obligations before publishing modified binaries or source. Do not remove attribution or license files.

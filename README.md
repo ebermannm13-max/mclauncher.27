@@ -1,37 +1,47 @@
-# MCL — Minecraft Java Edition launcher for iOS
+# MCL — Minecraft Java Edition for iOS
 
-MCL is a custom iOS/iPadOS launcher project targeting iOS 27+, with a neon-themed SwiftUI interface and a local offline-profile foundation.
+MCL is an iOS 27+ project intended to provide a polished red, black and white launcher experience for Minecraft: Java Edition.
 
-## What is in the current app shell
+## Engine foundation
 
-- Aura-inspired dark/neon launcher dashboard.
-- Offline profile create/select/delete.
-- Java offline-mode UUID calculation.
-- Controls settings screen with presets, button scale/opacity, left-handed preference, CPS and coordinate toggles.
-- Persistent Minecraft version and loader selection UI (Vanilla, Fabric, Forge, NeoForge, Quilt).
-- Content Library UI sections for Mods, Modpacks, Shaders (including planned Iris support), Resource Packs, Datapacks and Worlds.
-- Settings and launcher roadmap screens.
-- No Bedrock URL scheme or Bedrock launch action.
+MCL now tracks the upstream iOS engine source as a pinned Git submodule:
 
-**Important: this is still a launcher shell, not a playable Java launcher.** The version/loader selector and Content Library are currently UI scaffolding: selections are stored locally, but loader metadata is not queried and no game, loader, modpack, mod, shader or resource pack is downloaded or installed yet. Iris is planned for compatible Fabric profiles. The controls screen currently stores and previews preferences; it does not yet draw a live in-game joystick or send touch events to Minecraft. The Play button is not enabled because no Java engine has been embedded.
+- Upstream: [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS)
+- Pinned upstream commit: `f98c4133c72d39e06ceac42b57cc4477c52105fc`
+- Local path: `Amethyst-iOS/`
 
-## Target architecture
+Amethyst is a Pojav-derived Minecraft Java launcher with a Java runtime, native rendering/input stack, version installation, account support and configurable touch controls. See the upstream README and wiki for supported devices, signing and JIT requirements.
 
-Use [Amethyst iOS](https://github.com/AngelAuraMC/Amethyst-iOS), the current Pojav-derived iOS Java launcher engine, as the runtime/renderer/input foundation. It already advertises Minecraft version support, customizable touch controls, keyboard/mouse and controller support, and Microsoft account support. Review upstream licensing and build instructions before integrating it.
+This is an engine-source integration step, **not yet a playable MCL build**. The existing `MCL/` SwiftUI app is still a UI prototype and its Play button, version picker and control settings are not wired into the Amethyst runtime. The current `.github/workflows/build.yml` builds only that SwiftUI prototype.
 
-The intended final experience:
+## Build and checkout
 
-1. Bundle a compatible Java runtime and required native libraries in the MCL IPA. Users should not need to install a separate runtime app.
-2. On first launch, MCL downloads the selected Minecraft version metadata, client jar, libraries, assets, and required version files from the official Minecraft metadata/content endpoints. Users select versions in MCL; no separate browser download is needed.
-3. Keep the game download separate from the launcher/runtime package. Minecraft game files are fetched on demand; do not redistribute Mojang game binaries in this repository or CI artifact.
-4. Connect offline profiles to the engine's offline session API and Microsoft accounts to the upstream OAuth flow. Store credentials securely in Keychain, never UserDefaults.
-5. Connect control preferences to the actual in-game touch overlay and persist its layout.
-6. Enable Play only when the runtime, game installation, account, and JIT/signing requirements are satisfied.
+Clone with submodules:
 
-## Offline profile limitations
+```sh
+git clone --recurse-submodules https://github.com/ebermannm13-max/mclauncher.27.git
+cd mclauncher.27
+```
 
-Offline mode does not authenticate Minecraft ownership, grant paid content, or work on servers that require authenticated Microsoft accounts. Some servers explicitly allow offline-mode identities; others reject them.
+If you already cloned the repository:
 
-## Build status
+```sh
+git submodule update --init --recursive
+```
 
-GitHub Actions currently builds the SwiftUI shell. A successful IPA build does not mean Minecraft Java can run. The current workflow does not yet compile or package Amethyst, a Java runtime, or native game libraries.
+Read [the engine integration plan](docs/JAVA_ENGINE_INTEGRATION.md) before attempting a device build. Amethyst's own development workflow currently uses its maintainers' self-hosted `J316sAP` runner; the existing MCL GitHub-hosted Xcode workflow is not a substitute for that native build environment.
+
+## Planned playable milestones
+
+1. Build the pinned Amethyst source and all required submodules/native dependencies for iOS.
+2. Package its compatible Java runtimes and native libraries into an MCL-branded app.
+3. Preserve the user's iOS 27 deployment target, and validate upstream/native compatibility against the iOS 27 SDK.
+4. Connect MCL's branding and launcher entry points to Amethyst's real version installer, account/session flow and launch lifecycle.
+5. Connect MCL control preferences to the engine's actual on-screen input system.
+6. Test on a physical iPhone with a valid signing method and JIT enabled.
+
+Minecraft client JARs and assets must be installed by the launcher from official Minecraft metadata/content endpoints; they are not bundled in this repository or generic CI artifacts.
+
+## Licensing
+
+Amethyst's repository is GPL-3.0 and includes third-party components with their own licenses. Preserve upstream notices and source, audit every bundled dependency, and satisfy the applicable source-distribution and license obligations before distributing MCL binaries. In particular, review the upstream third-party license list for components with unresolved or additional license terms.

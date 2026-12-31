@@ -1,0 +1,3 @@
+[submodule "Amethyst-iOS"]
+	path = Amethyst-iOS
+	url = https://github.com/AngelAuraMC/Amethyst-iOS.git
