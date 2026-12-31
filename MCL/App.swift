@@ -1,155 +1,212 @@
 import SwiftUI
-import UIKit
+import CryptoKit
 
-struct Account: Identifiable, Codable, Equatable {
-    var id = UUID()
-    var name: String
+struct OfflineAccount: Identifiable, Codable, Equatable {
+    var id: UUID
+    var username: String
+    var createdAt: Date
+
+    init(username: String) {
+        self.id = UUID()
+        self.username = username
+        self.createdAt = Date()
+    }
+
+    /// Minecraft Java's offline-mode UUID: UUID.nameUUIDFromBytes("OfflinePlayer:<name>").
+    var javaUUID: UUID {
+        let input = Data(("OfflinePlayer:" + username).utf8)
+        var bytes = Array(Insecure.MD5.hash(data: input))
+        bytes[6] = (bytes[6] & 0x0f) | 0x30
+        bytes[8] = (bytes[8] & 0x3f) | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3],
+            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11],
+            bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+    }
 }
 
-final class Store: ObservableObject {
-    @Published var accounts: [Account] { didSet { save() } }
-    @Published var selectedID: UUID? { didSet { save() } }
+@MainActor
+final class AccountStore: ObservableObject {
+    @Published private(set) var accounts: [OfflineAccount] = []
+    @Published var selectedID: UUID?
+
+    private let accountsKey = "mcl.offlineAccounts.v1"
+    private let selectedKey = "mcl.selectedOfflineAccount.v1"
 
     init() {
-        let d = UserDefaults.standard
-        accounts = d.data(forKey: "accounts").flatMap { try? JSONDecoder().decode([Account].self, from: $0) } ?? []
-        selectedID = d.string(forKey: "selected").flatMap(UUID.init)
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: accountsKey),
+           let decoded = try? JSONDecoder().decode([OfflineAccount].self, from: data) {
+            accounts = decoded
+        }
+        selectedID = defaults.string(forKey: selectedKey).flatMap(UUID.init(uuidString:))
+        if selectedID == nil { selectedID = accounts.first?.id }
     }
 
-    var current: Account? { accounts.first { $0.id == selectedID } }
+    var selected: OfflineAccount? { accounts.first { $0.id == selectedID } }
+
+    func add(username raw: String) -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 16,
+              name.range(of: "^[A-Za-z0-9_]+$", options: .regularExpression) != nil else {
+            return "Use 1–16 characters: A–Z, a–z, 0–9, or underscore."
+        }
+        guard !accounts.contains(where: { $0.username.caseInsensitiveCompare(name) == .orderedSame }) else {
+            return "That offline username already exists."
+        }
+        let account = OfflineAccount(username: name)
+        accounts.append(account)
+        selectedID = account.id
+        save()
+        return nil
+    }
+
+    func select(_ account: OfflineAccount) {
+        selectedID = account.id
+        save()
+    }
+
+    func delete(_ account: OfflineAccount) {
+        accounts.removeAll { $0.id == account.id }
+        if selectedID == account.id { selectedID = accounts.first?.id }
+        save()
+    }
 
     private func save() {
-        let d = UserDefaults.standard
-        d.set(try? JSONEncoder().encode(accounts), forKey: "accounts")
-        d.set(selectedID?.uuidString, forKey: "selected")
-    }
-
-    func upsert(_ id: UUID?, _ raw: String) {
-        let name = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
-        guard !name.isEmpty else { return }
-        if let i = accounts.firstIndex(where: { $0.id == id }) {
-            accounts[i].name = name
-        } else {
-            let a = Account(name: name)
-            accounts.append(a)
-            selectedID = a.id
-        }
-    }
-
-    func delete(_ a: Account) {
-        accounts.removeAll { $0.id == a.id }
-        if selectedID == a.id { selectedID = accounts.first?.id }
-    }
-}
-
-/// Blocky face whose colors come from the name.
-struct Avatar: View {
-    let name: String
-    var body: some View {
-        Canvas { g, size in
-            let h = name.utf8.reduce(UInt32(5381)) { $0 &* 33 &+ UInt32($1) }
-            let u = size.width / 8
-            func fill(_ x: Int, _ y: Int, _ w: Int, _ hh: Int, _ c: Color) {
-                g.fill(Path(CGRect(x: CGFloat(x) * u, y: CGFloat(y) * u, width: CGFloat(w) * u, height: CGFloat(hh) * u)), with: .color(c))
-            }
-            fill(0, 0, 8, 8, Color(hue: Double(h % 997) / 997, saturation: 0.35, brightness: 0.85))
-            fill(0, 0, 8, 2, Color(hue: Double(h % 359) / 359, saturation: 0.6, brightness: 0.4))
-            fill(1, 4, 2, 1, .black)
-            fill(5, 4, 2, 1, .black)
-            fill(3, 6, 2, 1, .black.opacity(0.5))
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
+        let defaults = UserDefaults.standard
+        defaults.set(try? JSONEncoder().encode(accounts), forKey: accountsKey)
+        defaults.set(selectedID?.uuidString, forKey: selectedKey)
     }
 }
 
 struct Home: View {
-    @StateObject private var store = Store()
-    @AppStorage("copyName") private var copyName = true
-    @State private var editing = false
-    @State private var editID: UUID?
-    @State private var draft = ""
-    @State private var failed = false
-    @State private var settings = false
+    @StateObject private var store = AccountStore()
+    @State private var showingAdd = false
+    @State private var username = ""
+    @State private var errorMessage: String?
+    @State private var showingMicrosoftInfo = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    HStack(spacing: 16) {
-                        Avatar(name: store.current?.name ?? "?").frame(width: 64)
-                        Text(store.current?.name ?? "No account selected")
-                            .font(.title2.monospaced())
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("MCL").font(.largeTitle.bold())
+                        Text("Minecraft: Java Edition for iOS")
+                            .foregroundStyle(.secondary)
+                        Text("Java engine integration is not installed yet.")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
                     }
+                    .padding(.vertical, 8)
                 }
-                Section("Local accounts") {
-                    ForEach(store.accounts) { a in
-                        Button { store.selectedID = a.id } label: {
-                            HStack {
-                                Avatar(name: a.name).frame(width: 28)
-                                Text(a.name).foregroundColor(.primary)
+
+                Section("Offline accounts") {
+                    if store.accounts.isEmpty {
+                        ContentUnavailableView(
+                            "No offline accounts",
+                            systemImage: "person.crop.circle.badge.plus",
+                            description: Text("Add a username to create a local Java offline profile.")
+                        )
+                    }
+
+                    ForEach(store.accounts) { account in
+                        Button {
+                            store.select(account)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.mint)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(account.username)
+                                        .foregroundStyle(.primary)
+                                    Text(account.javaUUID.uuidString.lowercased())
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
                                 Spacer()
-                                if a.id == store.selectedID { Image(systemName: "checkmark") }
+                                if account.id == store.selectedID {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.mint)
+                                }
                             }
                         }
                         .swipeActions {
-                            Button("Delete", role: .destructive) { store.delete(a) }
-                            Button("Edit") { edit(a.id, a.name) }
+                            Button("Delete", role: .destructive) {
+                                store.delete(account)
+                            }
                         }
                     }
-                    Button("Add account") { edit(nil, "") }
+
+                    Button {
+                        username = ""
+                        showingAdd = true
+                    } label: {
+                        Label("Add offline account", systemImage: "plus")
+                    }
+                }
+
+                Section("Microsoft account") {
+                    Button {
+                        showingMicrosoftInfo = true
+                    } label: {
+                        Label("Microsoft sign-in (not integrated yet)", systemImage: "person.badge.key")
+                    }
+                }
+
+                Section {
+                    Label("Java engine not yet connected", systemImage: "hourglass")
+                        .foregroundStyle(.secondary)
+                    Text("The Play action is intentionally disabled until the Amethyst Java runtime and launcher are integrated. MCL does not open Minecraft Bedrock.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Launch status")
                 }
             }
             .navigationTitle("MCL")
-            .toolbar {
-                Button { settings = true } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button(action: play) {
-                    Text("Play").bold().frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(store.current == nil)
-                .padding()
-            }
-            .alert(editID == nil ? "Add account" : "Edit account", isPresented: $editing) {
-                TextField("Username", text: $draft)
+            .toolbarTitleDisplayMode(.inline)
+            .alert("Add offline account", isPresented: $showingAdd) {
+                TextField("Java username", text: $username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button("Save") { store.upsert(editID, draft) }
+                Button("Add") {
+                    errorMessage = store.add(username: username)
+                }
                 Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Offline profiles use Minecraft Java's OfflinePlayer UUID format. This does not authenticate with Mojang or Microsoft.")
             }
-            .alert("Couldn't open Minecraft", isPresented: $failed) {
+            .alert("Couldn't add account", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+            .alert("Microsoft sign-in", isPresented: $showingMicrosoftInfo) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Install Minecraft from the App Store, then try again.")
+                Text("Microsoft authentication will be added when the Java launcher engine is integrated. It is not available in this build.")
             }
-            .sheet(isPresented: $settings) {
-                Form {
-                    Toggle("Copy username when I tap Play", isOn: $copyName)
-                    Text("Play opens the installed Minecraft (Bedrock). iOS does not let this app set your name inside the game, so paste it into your Minecraft profile.")
-                        .font(.footnote)
-                    Button("Done") { settings = false }
+            .safeAreaInset(edge: .bottom) {
+                Button {} label: {
+                    Text("Play Java Edition")
+                        .bold()
+                        .frame(maxWidth: .infinity)
                 }
-                .presentationDetents([.medium])
+                .buttonStyle(.borderedProminent)
+                .tint(.mint)
+                .disabled(true)
+                .padding()
             }
         }
-    }
-
-    private func edit(_ id: UUID?, _ name: String) {
-        editID = id
-        draft = name
-        editing = true
-    }
-
-    private func play() {
-        guard let name = store.current?.name else { return }
-        if copyName { UIPasteboard.general.string = name }
-        UIApplication.shared.open(URL(string: "minecraft://")!) { ok in
-            if !ok { failed = true }
-        }
+        .preferredColorScheme(.dark)
+        .tint(.mint)
     }
 }
 
@@ -157,7 +214,7 @@ struct Home: View {
 struct MCLApp: App {
     var body: some Scene {
         WindowGroup {
-            Home().preferredColorScheme(.dark).tint(.mint)
+            Home()
         }
     }
 }
