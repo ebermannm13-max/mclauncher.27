@@ -44,7 +44,14 @@ final class AccountStore: ObservableObject {
 
 enum MCLTab: String, CaseIterable {
     case home = "Home", accounts = "Accounts", controls = "Controls", settings = "Settings"
-    var icon: String { switch self { case .home: "sparkles"; case .accounts: "person.crop.circle"; case .controls: "gamecontroller"; case .settings: "gearshape" } }
+    var icon: String {
+        switch self {
+        case .home: return "sparkles"
+        case .accounts: return "person.crop.circle"
+        case .controls: return "gamecontroller"
+        case .settings: return "gearshape"
+        }
+    }
 }
 
 struct MCLApp: App {
