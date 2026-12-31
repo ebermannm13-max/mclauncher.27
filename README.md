@@ -37,12 +37,12 @@ Offline mode does not authenticate Minecraft ownership, grant paid content, or w
 GitHub Actions currently builds the SwiftUI shell. A successful IPA build does not mean Minecraft Java can run. The current workflow does not yet compile or package Amethyst, a Java runtime, or native game libraries.
 
 
-## GitHub Amethyst build (experimental)
+## MCL Amethyst engine build
 
-The workflow `.github/workflows/build-amethyst.yml` checks out the pinned upstream Amethyst iOS engine and its native submodules, then attempts to build the complete iOS launcher, Java runtimes, native libraries and JIT-capable package on the hosted Xcode 27 runner.
+The `.github/workflows/build-amethyst.yml` workflow builds the upstream Amethyst iOS launcher as the playable Java engine baseline, while applying the supplied `MCL-icon-1024.png` and setting the iOS home-screen app name to **MCL**. It keeps Amethyst's native Java runtime, renderer, game installer, account flow, and touch-control implementation intact.
 
-Open **Actions → Build playable Amethyst Java launcher** to inspect the build. Successful artifacts are named `MCL-Amethyst-iOS-IPA` and `MCL-Amethyst-iOS-TIPA`. The TIPA is for compatible TrollStore workflows; it is not a generic signed IPA.
+The build produces a standard IPA and a TrollStore/JIT package. The latter is intended for compatible TrollStore installation; it is not a generic signed IPA. Open **Actions → Build playable Amethyst Java launcher** and download the artifacts from the newest successful run.
 
-**Important:** this is currently an upstream Amethyst playable-baseline build, not yet the custom MCL SwiftUI interface with the Amethyst engine embedded. The build must complete successfully before an IPA exists. A successful CI package still requires installation with a compatible signing/JIT method and a real-device gameplay test. The iOS app's displayed identity and branding are not yet fully reworked to MCL.
+**Branding/integration status:** this is an MCL-branded Amethyst app, not yet a merge of the separate SwiftUI MCL dashboard, offline-profile store, or its custom control-settings screen into Amethyst. The Amethyst launcher UI remains the engine's own UI so its working game-launch path is preserved. The app icon and home-screen name are MCL. A successful CI build verifies packaging, not actual Minecraft gameplay on a device; install it, enable JIT with a compatible method such as StikDebug, and test a game version on the iPhone.
 
-The existing `Build MCL IPA` workflow only compiles the SwiftUI prototype. It is not a Java gameplay build.
+The separate `Build MCL IPA` workflow still builds the SwiftUI prototype only. Do not combine the two IPA files.
