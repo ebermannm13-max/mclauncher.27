@@ -415,7 +415,7 @@ struct MCLRootView: View {
                     }.foregroundStyle(tab == item ? cyan : .white.opacity(0.42)).frame(maxWidth: .infinity).padding(.vertical, 12).background(tab == item ? cyan.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
-        }.padding(8).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.1))).padding(.horizontal, 16).padding(.bottom, 8)
+        }.padding(8).background(Color(red: 0.075, green: 0.075, blue: 0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.09))).padding(.horizontal, 16).padding(.bottom, 8)
     }
 
     private func pageHeading(_ title: String, subtitle: String) -> some View {
@@ -469,8 +469,7 @@ struct MCLRootView: View {
 
 extension View {
     func mclPanel() -> some View {
-        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.035)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+        background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.09), lineWidth: 1))
     }
 }
