@@ -58,7 +58,7 @@ enum MCLTab: String, CaseIterable {
 @main
 struct MCLApp: App {
     var body: some Scene {
-        WindowGroup { MCLRootView().preferredColorScheme(.dark).tint(.cyan) }
+        WindowGroup { MCLRootView().preferredColorScheme(.dark).tint(.red) }
     }
 }
 
@@ -88,14 +88,12 @@ struct MCLRootView: View {
     @State private var alertMessage: String?
     @State private var showAlert = false
 
-    private let cyan = Color(red: 0.18, green: 0.91, blue: 0.98)
-    private let violet = Color(red: 0.57, green: 0.31, blue: 1.0)
+    private let cyan = Color(red: 0.92, green: 0.12, blue: 0.16)
+    private let violet = Color.white
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.045, blue: 0.10), Color(red: 0.07, green: 0.035, blue: 0.15), .black], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
-            Circle().fill(violet.opacity(0.13)).frame(width: 260).blur(radius: 80).offset(x: 150, y: -300).allowsHitTesting(false)
-            Circle().fill(cyan.opacity(0.10)).frame(width: 240).blur(radius: 80).offset(x: -160, y: 120).allowsHitTesting(false)
+            Color(red: 0.035, green: 0.035, blue: 0.04).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 header
@@ -120,12 +118,12 @@ struct MCLRootView: View {
         HStack {
             HStack(spacing: 9) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: [cyan, violet], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    RoundedRectangle(cornerRadius: 11).fill(cyan)
                     Image(systemName: "bolt.fill").font(.title3.bold()).foregroundStyle(.black)
                 }.frame(width: 38, height: 38).shadow(color: cyan.opacity(0.35), radius: 12)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("MCL").font(.system(size: 21, weight: .black, design: .rounded)).tracking(2)
-                    Text("JAVA EDITION").font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(cyan)
+                    Text("MCL").font(.system(size: 21, weight: .bold, design: .default)).tracking(2)
+                    Text("JAVA EDITION").font(.system(size: 9, weight: .semibold, design: .default)).tracking(2).foregroundStyle(.white.opacity(0.58))
                 }
             }
             Spacer()
@@ -140,8 +138,8 @@ struct MCLRootView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("YOUR WORLD.").font(.system(size: 31, weight: .black, design: .rounded)).tracking(-1)
-                    Text("YOUR RULES.").font(.system(size: 31, weight: .black, design: .rounded)).tracking(-1).foregroundStyle(LinearGradient(colors: [cyan, violet], startPoint: .leading, endPoint: .trailing))
+                    Text("YOUR WORLD.").font(.system(size: 30, weight: .bold, design: .default)).tracking(-0.8)
+                    Text("YOUR RULES.").font(.system(size: 31, weight: .black, design: .rounded)).tracking(-1).foregroundStyle(LinearGradient(colors: [cyan, cyan.opacity(0.82)], startPoint: .leading, endPoint: .trailing))
                     Text("A Java experience built for your iPhone.").font(.subheadline).foregroundStyle(.white.opacity(0.58))
                 }.padding(.top, 14)
 
@@ -154,7 +152,7 @@ struct MCLRootView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Label("QUICK PLAY", systemImage: "play.fill").font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.5)
+                        Label("QUICK PLAY", systemImage: "play.fill").font(.system(size: 11, weight: .bold, design: .default)).tracking(1.1)
                         Spacer()
                         Text("NOT READY").font(.system(size: 9, weight: .black)).foregroundStyle(.orange).padding(.horizontal, 9).padding(.vertical, 5).background(.orange.opacity(0.12), in: Capsule())
                     }
@@ -168,7 +166,7 @@ struct MCLRootView: View {
                 }.padding(18).mclPanel()
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("LAUNCHER ROADMAP", systemImage: "cpu").font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.4)
+                    Label("LAUNCHER ROADMAP", systemImage: "cpu").font(.system(size: 11, weight: .bold, design: .default)).tracking(1.0)
                     roadmapRow("Java runtime bundled in IPA", status: "INTEGRATION NEEDED", tint: .orange)
                     roadmapRow("In-app version & asset installer", status: "PLANNED", tint: violet)
                     roadmapRow("Pojav-style touch overlay", status: "SETTINGS UI ADDED", tint: cyan)
@@ -183,7 +181,7 @@ struct MCLRootView: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
                 Label("GAME VERSION", systemImage: "square.stack.3d.up.fill")
-                    .font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.3)
+                    .font(.system(size: 11, weight: .bold, design: .default)).tracking(1.0)
                 Spacer()
                 Text("PROFILE SETUP").font(.system(size: 8, weight: .black)).foregroundStyle(cyan)
             }
@@ -422,7 +420,7 @@ struct MCLRootView: View {
 
     private func pageHeading(_ title: String, subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 22, weight: .black, design: .rounded)).tracking(1)
+            Text(title).font(.system(size: 22, weight: .bold, design: .default)).tracking(0.2)
             Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.52))
         }.padding(.top, 8)
     }
@@ -465,7 +463,7 @@ struct MCLRootView: View {
     private func controlPreviewButton(_ title: String, icon: String, tint: Color) -> some View {
         VStack(spacing: 8) { Image(systemName: icon).font(.title3); Text(title).font(.system(size: 8, weight: .black)).tracking(0.7) }.foregroundStyle(tint).frame(maxWidth: .infinity).padding(.vertical, 14).background(tint.opacity(controlOpacity * 0.12), in: RoundedRectangle(cornerRadius: 13)).overlay(RoundedRectangle(cornerRadius: 13).stroke(tint.opacity(0.35)))
     }
-    private func settingTitle(_ value: String) -> some View { Text(value).font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.2).foregroundStyle(.white.opacity(0.62)) }
+    private func settingTitle(_ value: String) -> some View { Text(value).font(.system(size: 10, weight: .semibold, design: .default)).tracking(0.9).foregroundStyle(.white.opacity(0.62)) }
     private func settingRow(_ title: String, value: String) -> some View { HStack { Text(title).foregroundStyle(.white.opacity(0.58)); Spacer(); Text(value).fontWeight(.semibold) }.font(.subheadline) }
 }
 
