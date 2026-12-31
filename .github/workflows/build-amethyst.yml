@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euxo pipefail
           brew update
-          brew install make cmake ninja pkg-config
+          brew install make cmake ninja pkg-config ldid
 
       - name: Install Java 8 bootstrap JDK
         uses: actions/setup-java@v4
