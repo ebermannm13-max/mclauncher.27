@@ -15,11 +15,10 @@ enum MCLJITProbe {
         defer { munmap(memory, pageSize) }
 
         // ARM64 `mov w0, #42; ret`.
-        pthread_jit_write_protect_np(0)
         let instructions = memory.assumingMemoryBound(to: UInt32.self)
         instructions[0] = 0x52800540
         instructions[1] = 0xD65F03C0
-        pthread_jit_write_protect_np(1)
+        sys_icache_invalidate(memory, 8)
 
         let function = unsafeBitCast(memory, to: (@convention(c) () -> Int32).self)
         return function() == 42
