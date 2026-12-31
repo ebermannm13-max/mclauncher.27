@@ -1,5 +1,33 @@
 import SwiftUI
 import CryptoKit
+import Darwin
+
+/// Verifies that this process can allocate, write, and execute a tiny MAP_JIT page.
+/// This is a capability probe; it does not enable JIT or launch StikDebug.
+enum MCLJITProbe {
+    static func isAvailable() -> Bool {
+        #if os(iOS) && arch(arm64)
+        let pageSize = Int(getpagesize())
+        guard pageSize > 0 else { return false }
+        let flags = MAP_PRIVATE | MAP_ANON | MAP_JIT
+        guard let memory = mmap(nil, pageSize, PROT_READ | PROT_WRITE | PROT_EXEC, flags, -1, 0),
+              memory != MAP_FAILED else { return false }
+        defer { munmap(memory, pageSize) }
+
+        // ARM64 `mov w0, #42; ret`.
+        pthread_jit_write_protect_np(0)
+        let instructions = memory.assumingMemoryBound(to: UInt32.self)
+        instructions[0] = 0x52800540
+        instructions[1] = 0xD65F03C0
+        pthread_jit_write_protect_np(1)
+
+        let function = unsafeBitCast(memory, to: (@convention(c) () -> Int32).self)
+        return function() == 42
+        #else
+        return false
+        #endif
+    }
+}
 
 struct OfflineAccount: Identifiable, Codable, Equatable {
     var id: UUID
@@ -91,6 +119,7 @@ struct MCLRootView: View {
     @State private var username = ""
     @State private var alertMessage: String?
     @State private var showAlert = false
+    @State private var jitAvailable: Bool? = nil
 
     private let cyan = Color(red: 0.92, green: 0.12, blue: 0.16)
     private let violet = Color.white
@@ -116,6 +145,17 @@ struct MCLRootView: View {
         }
         .sheet(isPresented: $showAdd) { addAccountSheet }
         .alert("MCL", isPresented: $showAlert) { Button("OK", role: .cancel) {} } message: { Text(alertMessage ?? "") }
+        .onAppear { refreshJITStatus() }
+    }
+
+    private func refreshJITStatus() {
+        jitAvailable = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            let available = MCLJITProbe.isAvailable()
+            DispatchQueue.main.async {
+                jitAvailable = available
+            }
+        }
     }
 
     private var header: some View {
@@ -134,9 +174,15 @@ struct MCLRootView: View {
             }
             Spacer()
             HStack(spacing: 6) {
-                Circle().fill(.orange).frame(width: 6, height: 6)
-                Text("ENGINE SETUP").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1).foregroundStyle(.orange)
-            }.padding(.horizontal, 10).padding(.vertical, 8).background(.white.opacity(0.06), in: Capsule()).overlay(Capsule().stroke(.white.opacity(0.1)))
+                Circle().fill(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray)).frame(width: 6, height: 6)
+                Text(jitAvailable == true ? "JIT ENABLED" : (jitAvailable == false ? "JIT UNAVAILABLE" : "CHECKING JIT"))
+                    .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(0.7)
+                    .foregroundStyle(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray))
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(.white.opacity(0.06), in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.1)))
+            .accessibilityLabel(jitAvailable == true ? "Just-in-time compilation is available" : (jitAvailable == false ? "Just-in-time compilation is unavailable" : "Checking just-in-time compilation"))
         }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
     }
 
