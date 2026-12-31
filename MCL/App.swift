@@ -54,6 +54,7 @@ enum MCLTab: String, CaseIterable {
     }
 }
 
+@main
 struct MCLApp: App {
     var body: some Scene {
         WindowGroup { MCLRootView().preferredColorScheme(.dark).tint(.cyan) }
