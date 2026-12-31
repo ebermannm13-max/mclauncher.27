@@ -34,8 +34,9 @@ jobs:
           xcodebuild -list -project MCL.xcodeproj
           xcodebuild \
             -project MCL.xcodeproj \
-            -target MCL \
+            -scheme MCL \
             -configuration Release \
+            -destination 'generic/platform=iOS' \
             -sdk iphoneos \
             -derivedDataPath "$GITHUB_WORKSPACE/build" \
             CODE_SIGNING_ALLOWED=NO \
