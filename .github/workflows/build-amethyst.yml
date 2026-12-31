@@ -8,7 +8,7 @@ on:
       - ".github/workflows/build-amethyst.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-ios:
@@ -106,3 +106,19 @@ jobs:
           path: Amethyst-iOS/artifacts/*.dSYM
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Publish MCL IPA packages to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+          TAG="mcl-amethyst-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            Amethyst-iOS/artifacts/*-ios.ipa \
+            Amethyst-iOS/artifacts/*-ios-trollstore.tipa \
+            --title "MCL Amethyst ${GITHUB_RUN_NUMBER}" \
+            --notes "MCL-branded Amethyst iOS Java launcher build.
+
+          Includes the standard IPA and the TrollStore/JIT TIPA. The TIPA is for compatible TrollStore installation; it is not a normally signed App Store IPA. JIT must be enabled using a compatible method. A successful CI build does not guarantee gameplay on every device; test Minecraft launch and controls on-device."
