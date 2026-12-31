@@ -35,3 +35,14 @@ Offline mode does not authenticate Minecraft ownership, grant paid content, or w
 ## Build status
 
 GitHub Actions currently builds the SwiftUI shell. A successful IPA build does not mean Minecraft Java can run. The current workflow does not yet compile or package Amethyst, a Java runtime, or native game libraries.
+
+
+## GitHub Amethyst build (experimental)
+
+The workflow `.github/workflows/build-amethyst.yml` checks out the pinned upstream Amethyst iOS engine and its native submodules, then attempts to build the complete iOS launcher, Java runtimes, native libraries and JIT-capable package on the hosted Xcode 27 runner.
+
+Open **Actions → Build playable Amethyst Java launcher** to inspect the build. Successful artifacts are named `MCL-Amethyst-iOS-IPA` and `MCL-Amethyst-iOS-TIPA`. The TIPA is for compatible TrollStore workflows; it is not a generic signed IPA.
+
+**Important:** this is currently an upstream Amethyst playable-baseline build, not yet the custom MCL SwiftUI interface with the Amethyst engine embedded. The build must complete successfully before an IPA exists. A successful CI package still requires installation with a compatible signing/JIT method and a real-device gameplay test. The iOS app's displayed identity and branding are not yet fully reworked to MCL.
+
+The existing `Build MCL IPA` workflow only compiles the SwiftUI prototype. It is not a Java gameplay build.
