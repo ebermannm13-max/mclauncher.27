@@ -1,0 +1,53 @@
+name: Build MCL IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify iOS 27 SDK is installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -showsdks | tee /tmp/xcode-sdks.txt
+          if ! grep -Eq 'iphoneos(27([.]|$)|[[:space:]]+- iOS 27)' /tmp/xcode-sdks.txt; then
+            echo 'This runner does not expose an iOS 27 SDK. Select a macOS runner/Xcode image that includes the iOS 27 SDK.' >&2
+            exit 1
+          fi
+
+      - name: Build unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -list -project MCL.xcodeproj
+          xcodebuild \
+            -project MCL.xcodeproj \
+            -target MCL \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$GITHUB_WORKSPACE/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          APP="$GITHUB_WORKSPACE/build/Build/Products/Release-iphoneos/MCL.app"
+          test -d "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qry MCL-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCL-unsigned-ipa
+          path: MCL-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
