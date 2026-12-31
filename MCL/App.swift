@@ -70,6 +70,14 @@ struct MCLRootView: View {
     @AppStorage("mcl.leftHanded") private var leftHanded = false
     @AppStorage("mcl.showCPS") private var showCPS = true
     @AppStorage("mcl.showCoordinates") private var showCoordinates = false
+    @AppStorage("mcl.controlMoveX") private var moveX = 0.18
+    @AppStorage("mcl.controlMoveY") private var moveY = 0.72
+    @AppStorage("mcl.controlJumpX") private var jumpX = 0.83
+    @AppStorage("mcl.controlJumpY") private var jumpY = 0.70
+    @AppStorage("mcl.controlSneakX") private var sneakX = 0.66
+    @AppStorage("mcl.controlSneakY") private var sneakY = 0.84
+    @AppStorage("mcl.controlUseX") private var useX = 0.86
+    @AppStorage("mcl.controlUseY") private var useY = 0.48
     @AppStorage("mcl.selectedMinecraftVersion") private var selectedMinecraftVersion = "1.21.11"
     @AppStorage("mcl.selectedModLoader") private var selectedModLoader = "Vanilla"
     @AppStorage("mcl.selectedLoaderVersion") private var selectedLoaderVersion = "Latest compatible"
@@ -305,12 +313,37 @@ struct MCLRootView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 pageHeading("TOUCH CONTROLS", subtitle: "Tune the layout for your thumbs. These preferences are saved locally.")
-                HStack(spacing: 10) {
-                    controlPreviewButton("MOVE", icon: "gamecontroller.fill", tint: cyan)
-                    controlPreviewButton("JUMP", icon: "arrow.up", tint: violet)
-                    controlPreviewButton("SNEAK", icon: "arrow.down", tint: cyan)
-                    controlPreviewButton("USE", icon: "hand.tap.fill", tint: violet)
-                }.padding(16).mclPanel()
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        settingTitle("DRAG CONTROLS TO REPOSITION")
+                        Spacer()
+                        Button("RESET LAYOUT") {
+                            moveX = 0.18; moveY = 0.72
+                            jumpX = 0.83; jumpY = 0.70
+                            sneakX = 0.66; sneakY = 0.84
+                            useX = 0.86; useY = 0.48
+                        }
+                        .font(.system(size: 9, weight: .black))
+                        .foregroundStyle(cyan)
+                    }
+                    GeometryReader { geo in
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.28))
+                            RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                            Text("GAME SCREEN PREVIEW")
+                                .font(.system(size: 9, weight: .black, design: .rounded))
+                                .tracking(1.4).foregroundStyle(.white.opacity(0.2))
+                            draggableControl("MOVE", icon: "gamecontroller.fill", tint: cyan, x: $moveX, y: $moveY, size: geo.size)
+                            draggableControl("JUMP", icon: "arrow.up", tint: violet, x: $jumpX, y: $jumpY, size: geo.size)
+                            draggableControl("SNEAK", icon: "arrow.down", tint: cyan, x: $sneakX, y: $sneakY, size: geo.size)
+                            draggableControl("USE", icon: "hand.tap.fill", tint: violet, x: $useX, y: $useY, size: geo.size)
+                        }
+                        .coordinateSpace(name: "mclControlEditor")
+                    }
+                    .frame(height: 250)
+                    Text("Touch and drag each control anywhere inside the preview. Positions are saved automatically.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.55))
+                }.padding(14).mclPanel()
                 VStack(alignment: .leading, spacing: 14) {
                     settingTitle("CONTROL PRESET")
                     Picker("Control preset", selection: $controlPreset) {
@@ -411,6 +444,24 @@ struct MCLRootView: View {
     private func emptyCard(_ title: String, detail: String, icon: String) -> some View {
         VStack(spacing: 8) { Image(systemName: icon).font(.largeTitle).foregroundStyle(cyan); Text(title).font(.headline); Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.5)) }.frame(maxWidth: .infinity).padding(25).mclPanel()
     }
+    private func draggableControl(_ title: String, icon: String, tint: Color, x: Binding<Double>, y: Binding<Double>, size: CGSize) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 17, weight: .bold))
+            Text(title).font(.system(size: 8, weight: .black)).tracking(0.6)
+        }
+        .foregroundStyle(tint)
+        .frame(width: 66, height: 62)
+        .background(tint.opacity(controlOpacity * 0.20), in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(tint.opacity(0.75), lineWidth: 1.2))
+        .scaleEffect(controlScale)
+        .position(x: size.width * x.wrappedValue, y: size.height * y.wrappedValue)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("mclControlEditor")).onChanged { value in
+            x.wrappedValue = min(0.94, max(0.06, value.location.x / max(size.width, 1)))
+            y.wrappedValue = min(0.90, max(0.10, value.location.y / max(size.height, 1)))
+        })
+    }
+
     private func controlPreviewButton(_ title: String, icon: String, tint: Color) -> some View {
         VStack(spacing: 8) { Image(systemName: icon).font(.title3); Text(title).font(.system(size: 8, weight: .black)).tracking(0.7) }.foregroundStyle(tint).frame(maxWidth: .infinity).padding(.vertical, 14).background(tint.opacity(controlOpacity * 0.12), in: RoundedRectangle(cornerRadius: 13)).overlay(RoundedRectangle(cornerRadius: 13).stroke(tint.opacity(0.35)))
     }
