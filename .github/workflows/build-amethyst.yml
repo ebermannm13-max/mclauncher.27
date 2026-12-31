@@ -1,0 +1,91 @@
+name: Build playable Amethyst Java launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-amethyst.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build Amethyst for iOS
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Check out MCL
+        uses: actions/checkout@v4
+
+      - name: Check out Amethyst engine and all native submodules
+        uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-iOS
+          ref: f98c4133c72d39e06ceac42b57cc4477c52105fc
+          path: Amethyst-iOS
+          submodules: recursive
+
+      - name: Verify Xcode and iOS SDK
+        run: |
+          set -euxo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install native build tools
+        run: |
+          set -euxo pipefail
+          brew update
+          brew install gnu-make cmake ninja pkg-config
+
+      - name: Install Java 8 bootstrap JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "8"
+
+      - name: Build Amethyst engine, Java runtimes and iOS packages
+        working-directory: Amethyst-iOS
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export PATH="$(brew --prefix)/opt/make/libexec/gnubin:$(brew --prefix)/bin:$PATH"
+          export SLIMMED=1
+          export SDKPATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export BOOTJDK="$JAVA_HOME/bin"
+          gmake -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2
+          gmake -j"$(sysctl -n hw.ncpu)" dsym package PLATFORM=2 TROLLSTORE_JIT_ENT=1
+
+      - name: Verify IPA outputs
+        working-directory: Amethyst-iOS
+        run: |
+          set -euxo pipefail
+          find artifacts -maxdepth 1 -type f -name "*.ipa" -o -name "*.tipa"
+          test -n "$(find artifacts -maxdepth 1 -type f -name "*.ipa" -print -quit)"
+          test -n "$(find artifacts -maxdepth 1 -type f -name "*.tipa" -print -quit)"
+
+      - name: Upload standard iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCL-Amethyst-iOS-IPA
+          path: Amethyst-iOS/artifacts/*-ios.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload JIT-entitled TrollStore package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCL-Amethyst-iOS-TIPA
+          path: Amethyst-iOS/artifacts/*-ios-trollstore.tipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: Amethyst-iOS-dSYM
+          path: Amethyst-iOS/artifacts/*.dSYM
+          if-no-files-found: ignore
+          retention-days: 7
