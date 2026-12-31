@@ -8,10 +8,12 @@ MCL is a custom iOS/iPadOS launcher project targeting iOS 27+, with a neon-theme
 - Offline profile create/select/delete.
 - Java offline-mode UUID calculation.
 - Controls settings screen with presets, button scale/opacity, left-handed preference, CPS and coordinate toggles.
+- Persistent Minecraft version and loader selection UI (Vanilla, Fabric, Forge, NeoForge, Quilt).
+- Content Library UI sections for Mods, Modpacks, Shaders (including planned Iris support), Resource Packs, Datapacks and Worlds.
 - Settings and launcher roadmap screens.
 - No Bedrock URL scheme or Bedrock launch action.
 
-**Important: this is still a launcher shell, not a playable Java launcher.** The controls screen currently stores and previews preferences; it does not yet draw a live in-game joystick or send touch events to Minecraft. The Play button is not enabled because no Java engine has been embedded.
+**Important: this is still a launcher shell, not a playable Java launcher.** The version/loader selector and Content Library are currently UI scaffolding: selections are stored locally, but loader metadata is not queried and no game, loader, modpack, mod, shader or resource pack is downloaded or installed yet. Iris is planned for compatible Fabric profiles. The controls screen currently stores and previews preferences; it does not yet draw a live in-game joystick or send touch events to Minecraft. The Play button is not enabled because no Java engine has been embedded.
 
 ## Target architecture
 
