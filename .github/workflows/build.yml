@@ -10,18 +10,26 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # The xcode-27 image includes Xcode 27 and the iOS 27 SDK.
+    runs-on: xcode-27
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Select Xcode 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+          xcodebuild -showsdks | tee /tmp/xcode-sdks.txt
 
       - name: Verify iOS 27 SDK is installed
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -showsdks | tee /tmp/xcode-sdks.txt
-          if ! grep -Eq 'iphoneos(27([.]|$)|[[:space:]]+- iOS 27)' /tmp/xcode-sdks.txt; then
-            echo 'This runner does not expose an iOS 27 SDK. Select a macOS runner/Xcode image that includes the iOS 27 SDK.' >&2
+          if ! grep -Eq 'iphoneos27([.]|$)' /tmp/xcode-sdks.txt; then
+            echo 'The selected Xcode does not expose an iOS 27 SDK.' >&2
             exit 1
           fi
 
