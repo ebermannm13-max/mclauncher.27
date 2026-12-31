@@ -114,11 +114,13 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          TAG="mcl-amethyst-${GITHUB_RUN_NUMBER}"
+          TAG="v2"
           gh release create "$TAG" \
             Amethyst-iOS/artifacts/*-ios.ipa \
             Amethyst-iOS/artifacts/*-ios-trollstore.tipa \
-            --title "MCL Amethyst ${GITHUB_RUN_NUMBER}" \
-            --notes "MCL-branded Amethyst iOS Java launcher build.
+            --title "MCL v2 — Amethyst Java Launcher" \
+            --notes "MCL v2 — MCL-branded Amethyst iOS Java launcher build.
 
-          Includes the standard IPA and the TrollStore/JIT TIPA. The TIPA is for compatible TrollStore installation; it is not a normally signed App Store IPA. JIT must be enabled using a compatible method. A successful CI build does not guarantee gameplay on every device; test Minecraft launch and controls on-device."
+This release bundles the Amethyst engine and its Java runtime payload. Minecraft game files are installed from within the launcher.
+
+          Includes the standard IPA and the TrollStore/JIT TIPA. The TIPA is for compatible TrollStore installation; it is not a normally signed App Store IPA. JIT must be enabled using a compatible method. The separate SwiftUI MCL dashboard is not merged into this engine build. JIT capability indicators in the dashboard cannot confirm an active JIT session. A successful CI build does not guarantee gameplay on every device; test Minecraft launch and controls on-device."
