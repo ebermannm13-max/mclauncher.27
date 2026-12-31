@@ -167,14 +167,14 @@ struct MCLRootView: View {
             Spacer()
             HStack(spacing: 6) {
                 Circle().fill(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray)).frame(width: 6, height: 6)
-                Text(jitAvailable == true ? "JIT MEMORY AVAILABLE" : (jitAvailable == false ? "JIT UNAVAILABLE" : "CHECKING JIT"))
+                Text(jitAvailable == true ? "MAP_JIT AVAILABLE" : (jitAvailable == false ? "MAP_JIT UNAVAILABLE" : "CHECKING MAP_JIT"))
                     .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(0.7)
                     .foregroundStyle(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray))
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(.white.opacity(0.06), in: Capsule())
             .overlay(Capsule().stroke(.white.opacity(0.1)))
-            .accessibilityLabel(jitAvailable == true ? "The operating system allowed a MAP_JIT memory allocation; executable JIT is not confirmed" : (jitAvailable == false ? "JIT memory allocation is unavailable" : "Checking JIT memory allocation"))
+            .accessibilityLabel(jitAvailable == true ? "MAP_JIT memory allocation succeeded; this does not confirm that an active JIT session is enabled" : (jitAvailable == false ? "MAP_JIT memory allocation is unavailable" : "Checking JIT memory allocation"))
         }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
     }
 
