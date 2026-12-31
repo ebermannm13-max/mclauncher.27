@@ -27,8 +27,12 @@ final class AccountStore: ObservableObject {
     init() {
         let d = UserDefaults.standard
         if let data = d.data(forKey: accountsKey), let decoded = try? JSONDecoder().decode([OfflineAccount].self, from: data) { accounts = decoded }
-        selectedID = d.string(forKey: selectedKey).flatMap(UUID.init(uuidString:))
-        if selectedID == nil { selectedID = accounts.first?.id }
+        let savedSelection = d.string(forKey: selectedKey).flatMap(UUID.init(uuidString:))
+        // Recover cleanly if a saved profile was deleted or the stored ID is invalid.
+        selectedID = accounts.first(where: { $0.id == savedSelection })?.id ?? accounts.first?.id
+        if d.string(forKey: selectedKey) != selectedID?.uuidString {
+            d.set(selectedID?.uuidString, forKey: selectedKey)
+        }
     }
     var selected: OfflineAccount? { accounts.first { $0.id == selectedID } }
     func add(_ raw: String) -> String? {
@@ -281,7 +285,7 @@ struct MCLRootView: View {
     private var accountsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                pageHeading("PLAYER PROFILES", subtitle: "Choose how your Java session identifies you.")
+                pageHeading("OFFLINE ACCOUNTS", subtitle: "Create local Java profiles. No Microsoft login or paid Minecraft account is needed.")
                 Button { showAdd = true } label: {
                     Label("ADD OFFLINE ACCOUNT", systemImage: "plus").font(.system(size: 11, weight: .black, design: .rounded)).tracking(1).frame(maxWidth: .infinity).padding(16).background(LinearGradient(colors: [cyan, violet], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.black)
                 }
@@ -304,7 +308,12 @@ struct MCLRootView: View {
                         } label: { Image(systemName: "ellipsis").foregroundStyle(.white).padding(10).background(.white.opacity(0.08), in: Circle()) }
                     }.padding(15).mclPanel()
                 }
-                Text("Offline profiles work only on servers that permit offline-mode identities. They do not authenticate ownership or replace a Microsoft account.").font(.footnote).foregroundStyle(.white.opacity(0.48))
+                VStack(alignment: .leading, spacing: 7) {
+                    Label("No Microsoft account required", systemImage: "checkmark.circle.fill").foregroundStyle(.white.opacity(0.82))
+                    Label("Profiles are saved only on this iPhone", systemImage: "iphone").foregroundStyle(.white.opacity(0.82))
+                    Text("Offline profiles can be used in single-player once the Java engine is connected, and on servers that allow offline-mode identities. They cannot sign in to premium-only servers or authenticate Minecraft ownership.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.48))
+                }.padding(15).mclPanel()
             }.padding(18)
         }
     }
@@ -392,18 +401,18 @@ struct MCLRootView: View {
             ZStack {
                 Color(red: 0.045, green: 0.04, blue: 0.09).ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("CREATE PLAYER").font(.title.bold())
-                    Text("Make a local Java offline-mode profile.").foregroundStyle(.white.opacity(0.6))
-                    TextField("Username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled().padding(15).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    Text("CREATE OFFLINE ACCOUNT").font(.title2.bold())
+                    Text("No purchase or Microsoft sign-in is needed. Choose a Java username (1–16 letters, numbers, or underscores).").font(.subheadline).foregroundStyle(.white.opacity(0.6))
+                    TextField("Player username", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.username).padding(15).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                     Button {
                         if let error = accounts.add(username) { alertMessage = error; showAlert = true }
-                        else { showAdd = false }
+                        else { username = ""; showAdd = false }
                     } label: {
                         Text("CREATE PROFILE").font(.system(size: 12, weight: .black)).tracking(1).frame(maxWidth: .infinity).padding(16).background(LinearGradient(colors: [cyan, violet], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 13)).foregroundStyle(.black)
                     }
                     Spacer()
                 }.padding(22)
-            }.toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close") { showAdd = false } } }
+            }.toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close") { username = ""; showAdd = false } } }
         }.presentationDetents([.medium])
     }
 
