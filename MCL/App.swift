@@ -2,8 +2,9 @@ import SwiftUI
 import CryptoKit
 import Darwin
 
-/// Verifies that this process can allocate, write, and execute a tiny MAP_JIT page.
-/// This is a capability probe; it does not enable JIT or launch StikDebug.
+/// Checks whether the OS permits allocating a MAP_JIT memory region.
+/// This is only a capability hint; it does not prove executable JIT works,
+/// grant entitlements, or launch/enable StikDebug.
 enum MCLJITProbe {
     static func isAvailable() -> Bool {
         #if os(iOS) && arch(arm64)
@@ -12,16 +13,8 @@ enum MCLJITProbe {
         let flags = MAP_PRIVATE | MAP_ANON | MAP_JIT
         guard let memory = mmap(nil, pageSize, PROT_READ | PROT_WRITE | PROT_EXEC, flags, -1, 0),
               memory != MAP_FAILED else { return false }
-        defer { munmap(memory, pageSize) }
-
-        // ARM64 `mov w0, #42; ret`.
-        let instructions = memory.assumingMemoryBound(to: UInt32.self)
-        instructions[0] = 0x52800540
-        instructions[1] = 0xD65F03C0
-        sys_icache_invalidate(memory, 8)
-
-        let function = unsafeBitCast(memory, to: (@convention(c) () -> Int32).self)
-        return function() == 42
+        munmap(memory, pageSize)
+        return true
         #else
         return false
         #endif
@@ -174,14 +167,14 @@ struct MCLRootView: View {
             Spacer()
             HStack(spacing: 6) {
                 Circle().fill(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray)).frame(width: 6, height: 6)
-                Text(jitAvailable == true ? "JIT ENABLED" : (jitAvailable == false ? "JIT UNAVAILABLE" : "CHECKING JIT"))
+                Text(jitAvailable == true ? "JIT MEMORY AVAILABLE" : (jitAvailable == false ? "JIT UNAVAILABLE" : "CHECKING JIT"))
                     .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(0.7)
                     .foregroundStyle(jitAvailable == true ? Color.green : (jitAvailable == false ? Color.orange : Color.gray))
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(.white.opacity(0.06), in: Capsule())
             .overlay(Capsule().stroke(.white.opacity(0.1)))
-            .accessibilityLabel(jitAvailable == true ? "Just-in-time compilation is available" : (jitAvailable == false ? "Just-in-time compilation is unavailable" : "Checking just-in-time compilation"))
+            .accessibilityLabel(jitAvailable == true ? "The operating system allowed a MAP_JIT memory allocation; executable JIT is not confirmed" : (jitAvailable == false ? "JIT memory allocation is unavailable" : "Checking JIT memory allocation"))
         }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
     }
 
