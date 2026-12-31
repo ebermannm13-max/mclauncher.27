@@ -43,11 +43,12 @@ final class AccountStore: ObservableObject {
 }
 
 enum MCLTab: String, CaseIterable {
-    case home = "Home", accounts = "Accounts", controls = "Controls", settings = "Settings"
+    case home = "Home", accounts = "Accounts", content = "Content", controls = "Controls", settings = "Settings"
     var icon: String {
         switch self {
         case .home: return "sparkles"
         case .accounts: return "person.crop.circle"
+        case .content: return "square.grid.2x2.fill"
         case .controls: return "gamecontroller"
         case .settings: return "gearshape"
         }
@@ -69,6 +70,10 @@ struct MCLRootView: View {
     @AppStorage("mcl.leftHanded") private var leftHanded = false
     @AppStorage("mcl.showCPS") private var showCPS = true
     @AppStorage("mcl.showCoordinates") private var showCoordinates = false
+    @AppStorage("mcl.selectedMinecraftVersion") private var selectedMinecraftVersion = "1.21.11"
+    @AppStorage("mcl.selectedModLoader") private var selectedModLoader = "Vanilla"
+    @AppStorage("mcl.selectedLoaderVersion") private var selectedLoaderVersion = "Latest compatible"
+    @State private var contentCategory = "Mods"
     @State private var tab: MCLTab = .home
     @State private var showAdd = false
     @State private var username = ""
@@ -90,6 +95,7 @@ struct MCLRootView: View {
                     switch tab {
                     case .home: homePage
                     case .accounts: accountsPage
+                    case .content: contentPage
                     case .controls: controlsPage
                     case .settings: settingsPage
                     }
@@ -136,6 +142,8 @@ struct MCLRootView: View {
                     statCard("CONTROL", value: controlPreset.uppercased(), icon: "gamecontroller.fill", tint: violet)
                 }
 
+                versionSelectionCard
+
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Label("QUICK PLAY", systemImage: "play.fill").font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.5)
@@ -159,6 +167,106 @@ struct MCLRootView: View {
                     roadmapRow("One-tap Java launch", status: "WAITING FOR ENGINE", tint: .orange)
                 }.padding(18).mclPanel()
             }.padding(.horizontal, 18).padding(.bottom, 22)
+        }
+    }
+
+
+    private var versionSelectionCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Label("GAME VERSION", systemImage: "square.stack.3d.up.fill")
+                    .font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.3)
+                Spacer()
+                Text("PROFILE SETUP").font(.system(size: 8, weight: .black)).foregroundStyle(cyan)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                settingTitle("MINECRAFT JAVA VERSION")
+                Picker("Minecraft version", selection: $selectedMinecraftVersion) {
+                    ForEach(["1.21.11", "1.21.10", "1.21.8", "1.21.4", "1.20.1", "1.19.2", "1.18.2", "1.16.5"], id: \.self) { version in
+                        Text(version).tag(version)
+                    }
+                }.pickerStyle(.menu).tint(cyan).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                settingTitle("MOD LOADER")
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(["Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"], id: \.self) { loader in
+                        Button { selectedModLoader = loader; selectedLoaderVersion = "Latest compatible" } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: selectedModLoader == loader ? "checkmark.circle.fill" : "circle")
+                                Text(loader).font(.system(size: 11, weight: .bold))
+                                Spacer(minLength: 0)
+                            }.foregroundStyle(selectedModLoader == loader ? .black : .white.opacity(0.82))
+                                .padding(11).background(selectedModLoader == loader ? cyan : .white.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedModLoader == loader ? cyan : .white.opacity(0.10)))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            HStack {
+                Text("Loader build")
+                Spacer()
+                Text(selectedLoaderVersion).foregroundStyle(cyan).fontWeight(.semibold)
+            }.font(.caption)
+            Text("Your selection is saved on this device. Live version and loader metadata, installation and compatibility checks still need the Java engine integration.")
+                .font(.footnote).foregroundStyle(.orange.opacity(0.9))
+        }.padding(17).mclPanel()
+    }
+
+    private var contentPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                pageHeading("CONTENT LIBRARY", subtitle: "Manage Java mods and visual content for the selected game profile.")
+                VStack(alignment: .leading, spacing: 10) {
+                    settingTitle("ACTIVE TARGET")
+                    Text("\(selectedMinecraftVersion) · \(selectedModLoader)").font(.title3.bold())
+                    Text("Content is kept separate by game version and loader so incompatible files aren't mixed between profiles.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.55))
+                }.padding(16).mclPanel()
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                    ForEach(["Mods", "Modpacks", "Shaders", "Resource Packs", "Datapacks", "Worlds"], id: \.self) { category in
+                        Button { contentCategory = category } label: {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Image(systemName: contentIcon(category)).font(.title2).foregroundStyle(contentCategory == category ? cyan : violet)
+                                Text(category).font(.system(size: 12, weight: .bold))
+                                Text(contentCategory == category ? "SELECTED" : "OPEN LIBRARY").font(.system(size: 8, weight: .black)).foregroundStyle(.white.opacity(0.42))
+                            }.frame(maxWidth: .infinity, minHeight: 82, alignment: .leading).padding(13)
+                                .background(contentCategory == category ? cyan.opacity(0.12) : .white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(contentCategory == category ? cyan.opacity(0.55) : .white.opacity(0.09)))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        Text(contentCategory.uppercased()).font(.system(size: 11, weight: .black, design: .rounded)).tracking(1.2)
+                        Spacer()
+                        Text("NOT CONNECTED").font(.system(size: 8, weight: .black)).foregroundStyle(.orange)
+                    }
+                    if contentCategory == "Shaders" {
+                        Label("Iris Shaders support planned for compatible Fabric profiles.", systemImage: "sparkles")
+                        Label("Shader packs will be installed separately from shader loader mods.", systemImage: "lightbulb")
+                    } else if contentCategory == "Modpacks" {
+                        Label("Modrinth .mrpack import and supported pack sources planned.", systemImage: "shippingbox")
+                        Label("Pack dependencies and loader requirements will be checked.", systemImage: "checkmark.shield")
+                    } else {
+                        Label("Browse, install, update, disable and remove content.", systemImage: "arrow.down.circle")
+                        Label("Compatibility will be checked against the selected game version and loader.", systemImage: "checkmark.shield")
+                    }
+                    Text("This is the content-manager interface preview. Downloads and file installation are not active until the Java engine and installer are integrated.")
+                        .font(.footnote).foregroundStyle(.orange.opacity(0.9))
+                }.font(.subheadline).padding(17).mclPanel()
+            }.padding(18)
+        }
+    }
+
+    private func contentIcon(_ category: String) -> String {
+        switch category {
+        case "Mods": return "puzzlepiece.extension.fill"
+        case "Modpacks": return "shippingbox.fill"
+        case "Shaders": return "sparkles"
+        case "Resource Packs": return "paintpalette.fill"
+        case "Datapacks": return "doc.zipper"
+        default: return "globe"
         }
     }
 
