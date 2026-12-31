@@ -117,10 +117,12 @@ struct MCLRootView: View {
     private var header: some View {
         HStack {
             HStack(spacing: 9) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11).fill(cyan)
-                    Image(systemName: "bolt.fill").font(.title3.bold()).foregroundStyle(.black)
-                }.frame(width: 38, height: 38).shadow(color: cyan.opacity(0.35), radius: 12)
+                Image("MCL-icon-1024")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 38, height: 38)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.12), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("MCL").font(.system(size: 21, weight: .bold, design: .default)).tracking(2)
                     Text("JAVA EDITION").font(.system(size: 9, weight: .semibold, design: .default)).tracking(2).foregroundStyle(.white.opacity(0.58))
